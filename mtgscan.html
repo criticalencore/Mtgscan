@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1410">
+<title>Binder — Card Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f1410;
+    --bg-2:#0b0f0c;
+    --panel:#171d17;
+    --panel-raised:#1e251e;
+    --line:#2a332a;
+    --text:#ece7d8;
+    --text-dim:#9aa392;
+    --text-faint:#5f6b5c;
+    --gold:#c9a227;
+    --gold-bright:#e3c15a;
+    --gold-dim:#7a6524;
+    --danger:#c1432e;
+    --w:#f2ecd6; --u:#3a8fd0; --b:#8b7fae; --r:#c1432e; --g:#3f8f5c;
+    --radius:14px;
+    --radius-sm:9px;
+    --card-ratio: 0.716; /* 63/88 */
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 50% -10%, #1a2318 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    overscroll-behavior-y:none;
+  }
+  #app{max-width:520px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; position:relative;}
+
+  /* ---------- Topbar ---------- */
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between;
+    padding:22px 20px 14px;
+  }
+  .brand{
+    font-family:'Cinzel',serif; font-weight:700; font-size:19px;
+    letter-spacing:0.14em; color:var(--gold-bright);
+  }
+  .brand span{color:var(--text-faint); font-weight:500;}
+  .global-stats{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-faint);
+    letter-spacing:0.02em; text-align:right;
+  }
+
+  .view{padding:0 20px 40px; flex:1; display:flex; flex-direction:column;}
+  .hidden{display:none !important;}
+
+  /* ---------- Back row ---------- */
+  .back-row{
+    display:flex; align-items:center; gap:10px; margin-bottom:18px; min-height:34px;
+  }
+  .icon-btn{
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex-shrink:0;
+  }
+  .icon-btn:active{background:var(--panel-raised);}
+  .back-row h2{
+    font-family:'Cinzel',serif; font-weight:600; font-size:17px; margin:0; letter-spacing:0.02em;
+    flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .back-row-sub{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-faint);}
+
+  /* ---------- Home: scan hero ---------- */
+  .scan-hero{
+    background:none; border:none; padding:0; margin:6px 0 30px; cursor:pointer; width:100%;
+    display:flex; justify-content:center;
+  }
+  .scan-hero-frame{
+    position:relative; width:64%; max-width:230px; aspect-ratio: var(--card-ratio);
+    border-radius:16px;
+    background: linear-gradient(155deg, #1c2419 0%, #131813 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 1px #232b20;
+  }
+  .scan-hero-frame .corner{position:absolute; width:22px; height:22px; border:2px solid var(--gold); opacity:0.9;}
+  .corner.tl{top:10px; left:10px; border-right:none; border-bottom:none; border-radius:6px 0 0 0;}
+  .corner.tr{top:10px; right:10px; border-left:none; border-bottom:none; border-radius:0 6px 0 0;}
+  .corner.bl{bottom:10px; left:10px; border-right:none; border-top:none; border-radius:0 0 0 6px;}
+  .corner.br{bottom:10px; right:10px; border-left:none; border-top:none; border-radius:0 0 6px 0;}
+  .scan-hero-label{
+    font-family:'Cinzel',serif; font-size:13px; letter-spacing:0.08em; color:var(--gold-bright); margin-top:2px;
+  }
+  .scan-hero-sub{font-size:11px; color:var(--text-faint); font-family:'IBM Plex Mono',monospace;}
+  .scan-hero:active .scan-hero-frame{transform:scale(0.98);}
+
+  section.folders-section{margin-top:4px;}
+  .section-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .section-head h3{font-family:'Cinzel',serif; font-size:14px; font-weight:600; letter-spacing:0.06em; color:var(--text-dim); margin:0; text-transform:uppercase;}
+  .btn-ghost{
+    background:none; border:1px solid var(--line); color:var(--gold-bright);
+    font-family:'Inter',sans-serif; font-size:12.5px; font-weight:600; padding:7px 12px; border-radius:8px; cursor:pointer;
+  }
+  .btn-ghost:active{background:var(--panel);}
+
+  .folder-grid{display:flex; flex-direction:column; gap:10px; padding-bottom:10px;}
+  .folder-tile{
+    display:flex; align-items:center; gap:14px;
+    background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--gold);
+    border-radius:var(--radius-sm); padding:14px 16px; cursor:pointer;
+  }
+  .folder-tile:active{background:var(--panel-raised);}
+  .folder-tile-main{flex:1; min-width:0;}
+  .folder-tile-name{font-family:'Cinzel',serif; font-size:15px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .folder-tile-meta{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--text-faint); margin-top:3px;}
+  .folder-tile-chev{color:var(--text-faint); flex-shrink:0;}
+
+  .empty-state{
+    text-align:center; padding:36px 14px; color:var(--text-faint);
+    border:1px dashed var(--line); border-radius:var(--radius-sm); font-size:13px; line-height:1.5;
+  }
+  .empty-state strong{display:block; color:var(--text-dim); font-family:'Cinzel',serif; font-weight:600; font-size:14px; margin-bottom:6px;}
+
+  /* ---------- Scan view ---------- */
+  .camera-wrap{
+    position:relative; width:100%; max-width:280px; margin:6px auto 18px;
+    aspect-ratio: var(--card-ratio); border-radius:16px; overflow:hidden;
+    background:#000; box-shadow:0 12px 34px -12px rgba(0,0,0,0.7);
+  }
+  .camera-wrap video{width:100%; height:100%; object-fit:cover; display:block;}
+  .camera-wrap canvas{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none;}
+  .camera-wrap .corner{position:absolute; width:26px; height:26px; border:2.5px solid var(--gold-bright); z-index:3;}
+  .camera-wrap .scanline{
+    position:absolute; left:4%; right:4%; height:2px; top:0;
+    background:linear-gradient(90deg, transparent, var(--gold-bright), transparent);
+    box-shadow:0 0 8px 1px var(--gold-bright);
+    opacity:0; z-index:4;
+  }
+  .camera-wrap.processing .scanline{opacity:1; animation:scan 1.4s ease-in-out infinite;}
+  .camera-wrap .cam-empty{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--text-faint); font-size:12px; text-align:center; padding:20px; font-family:'IBM Plex Mono',monospace;
+  }
+  @keyframes scan{
+    0%{top:6%;} 50%{top:92%;} 100%{top:6%;}
+  }
+  .scan-status{
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-dim);
+    min-height:18px; margin-bottom:18px;
+  }
+  .scan-actions{display:flex; flex-direction:column; align-items:center; gap:16px; margin-top:auto; padding-top:10px;}
+  .shutter{
+    width:66px; height:66px; border-radius:50%; background:var(--gold);
+    border:4px solid #241d0c; cursor:pointer; box-shadow:0 0 0 2px var(--gold-dim);
+  }
+  .shutter:active{background:var(--gold-bright);}
+  .shutter:disabled{opacity:0.4;}
+  .link-btn{
+    background:none; border:none; color:var(--text-dim); font-family:'Inter',sans-serif;
+    font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:6px;
+  }
+
+  /* ---------- Result view ---------- */
+  .result-card{
+    display:flex; gap:16px; background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:16px; margin-bottom:18px;
+  }
+  .result-card img{width:110px; border-radius:8px; flex-shrink:0; background:#000; aspect-ratio:var(--card-ratio); object-fit:cover;}
+  .result-info{min-width:0; flex:1;}
+  .result-name{font-family:'Cinzel',serif; font-weight:600; font-size:16px; line-height:1.25; margin:0 0 6px;}
+  .result-type{font-size:12.5px; color:var(--text-dim); margin:0 0 8px; line-height:1.4;}
+  .result-tags{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;}
+  .tag{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; padding:2px 7px; border-radius:5px;
+    background:var(--panel-raised); border:1px solid var(--line); color:var(--text-dim);
+  }
+  .mana-dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:3px; vertical-align:middle; border:1px solid rgba(0,0,0,0.3);}
+  .result-price{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--gold-bright);}
+
+  .not-found{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px; margin-bottom:18px; text-align:center;
+  }
+  .not-found strong{display:block; font-family:'Cinzel',serif; font-size:15px; margin-bottom:6px; color:var(--text);}
+  .not-found p{color:var(--text-dim); font-size:13px; margin:0 0 4px; line-height:1.5;}
+
+  .field-label{font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-faint); margin:18px 0 8px;}
+  .search-wrap{position:relative;}
+  input[type="text"]{
+    width:100%; background:var(--panel); border:1px solid var(--line); color:var(--text);
+    font-family:'Inter',sans-serif; font-size:14px; padding:12px 14px; border-radius:10px; outline:none;
+  }
+  input[type="text"]:focus{border-color:var(--gold-dim);}
+  .autocomplete-list{
+    position:absolute; top:calc(100% + 4px); left:0; right:0; background:var(--panel-raised);
+    border:1px solid var(--line); border-radius:10px; overflow:hidden; z-index:10; max-height:220px; overflow-y:auto;
+  }
+  .autocomplete-item{padding:11px 14px; font-size:13.5px; cursor:pointer; border-bottom:1px solid var(--line);}
+  .autocomplete-item:last-child{border-bottom:none;}
+  .autocomplete-item:active{background:var(--panel);}
+
+  .folder-picker{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px;}
+  .chip{
+    font-family:'Inter',sans-serif; font-size:13px; padding:9px 14px; border-radius:20px;
+    background:var(--panel); border:1px solid var(--line); color:var(--text-dim); cursor:pointer;
+  }
+  .chip.selected{background:rgba(201,162,39,0.14); border-color:var(--gold); color:var(--gold-bright); font-weight:600;}
+  .chip.new-chip{color:var(--gold-bright); border-style:dashed;}
+
+  .primary-btn{
+    width:100%; background:var(--gold); color:#1a1608; border:none; border-radius:11px;
+    font-family:'Inter',sans-serif; font-weight:700; font-size:15px; padding:15px; cursor:pointer; margin-top:22px;
+  }
+  .primary-btn:active{background:var(--gold-bright);}
+  .primary-btn:disabled{opacity:0.4;}
+  .secondary-btn{
+    width:100%; background:none; color:var(--text-dim); border:1px solid var(--line); border-radius:11px;
+    font-family:'Inter',sans-serif; font-weight:600; font-size:14px; padding:13px; cursor:pointer; margin-top:10px;
+  }
+
+  /* ---------- Folder view ---------- */
+  .card-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;}
+  .card-tile{cursor:pointer;}
+  .card-tile img{width:100%; aspect-ratio:var(--card-ratio); object-fit:cover; border-radius:8px; border:1px solid var(--line); background:var(--panel);}
+  .card-tile-name{font-size:10.5px; color:var(--text-dim); margin-top:5px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(6,8,6,0.72); backdrop-filter:blur(2px);
+    display:flex; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .modal-sheet{
+    width:100%; max-width:520px; background:var(--bg-2); border-top:1px solid var(--line);
+    border-radius:20px 20px 0 0; padding:22px 20px 30px; max-height:82vh; overflow-y:auto;
+  }
+  .modal-sheet h3{font-family:'Cinzel',serif; font-size:16px; margin:0 0 16px;}
+  .modal-detail-img{width:100%; border-radius:12px; margin-bottom:16px; aspect-ratio:var(--card-ratio); object-fit:cover; background:#000;}
+  .modal-close-row{display:flex; justify-content:flex-end; margin-bottom:4px;}
+  .danger-btn{
+    width:100%; background:none; color:var(--danger); border:1px solid #4a2620; border-radius:11px;
+    font-family:'Inter',sans-serif; font-weight:600; font-size:14px; padding:13px; cursor:pointer; margin-top:10px;
+  }
+
+  .toast{
+    position:fixed; bottom:26px; left:50%; transform:translateX(-50%);
+    background:var(--panel-raised); border:1px solid var(--line); color:var(--text);
+    padding:12px 18px; border-radius:10px; font-size:13px; z-index:60; box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">BINDER<span> · scanner</span></div>
+    <div class="global-stats" id="global-stats">— cards</div>
+  </header>
+
+  <!-- HOME -->
+  <main id="view-home" class="view">
+    <button class="scan-hero" id="scan-hero-btn">
+      <div class="scan-hero-frame">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e3c15a" stroke-width="1.6"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4"/></svg>
+        <div class="scan-hero-label">SCAN A CARD</div>
+      </div>
+    </button>
+
+    <section class="folders-section">
+      <div class="section-head">
+        <h3>Folders</h3>
+        <button class="btn-ghost" id="new-folder-btn">+ New Folder</button>
+      </div>
+      <div class="folder-grid" id="folder-grid"></div>
+    </section>
+  </main>
+
+  <!-- SCAN -->
+  <main id="view-scan" class="view hidden">
+    <div class="back-row">
+      <button class="icon-btn" id="scan-back-btn">‹</button>
+      <h2>Align Card</h2>
+    </div>
+    <div class="camera-wrap" id="camera-wrap">
+      <video id="camera-video" autoplay muted playsinline></video>
+      <canvas id="camera-canvas"></canvas>
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="scanline"></div>
+      <div class="cam-empty hidden" id="cam-empty">Camera unavailable.<br>Use "type name instead" below.</div>
+    </div>
+    <div class="scan-status" id="scan-status">Fill the frame with the card's face</div>
+    <div class="scan-actions">
+      <button class="shutter" id="capture-btn"></button>
+      <button class="link-btn" id="manual-entry-btn">Type name instead</button>
+    </div>
+  </main>
+
+  <!-- RESULT -->
+  <main id="view-result" class="view hidden">
+    <div class="back-row">
+      <button class="icon-btn" id="result-back-btn">‹</button>
+      <h2>Confirm Card</h2>
+    </div>
+    <div id="result-content"></div>
+  </main>
+
+  <!-- FOLDER -->
+  <main id="view-folder" class="view hidden">
+    <div class="back-row">
+      <button class="icon-btn" id="folder-back-btn">‹</button>
+      <h2 id="folder-title">Folder</h2>
+    </div>
+    <div class="back-row-sub" id="folder-meta" style="margin:-10px 0 16px;"></div>
+    <div class="card-grid" id="folder-cards"></div>
+  </main>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+/* ===== State ===== */
+let folders = [];
+let cards = [];
+let currentView = 'home';
+let currentFolderId = null;
+let cameraStream = null;
+let ocrWorker = null;
+let pendingCard = null;
+let pendingFolderId = null;
+
+/* ===== Storage ===== */
+async function loadData(){
+  try{ const r = await window.storage.get('mtg-folders', false); folders = r ? JSON.parse(r.value) : []; }
+  catch(e){ folders = []; }
+  try{ const r = await window.storage.get('mtg-cards', false); cards = r ? JSON.parse(r.value) : []; }
+  catch(e){ cards = []; }
+}
+async function saveFolders(){
+  try{ await window.storage.set('mtg-folders', JSON.stringify(folders), false); }
+  catch(e){ console.error(e); toast('Could not save folder'); }
+}
+async function saveCards(){
+  try{ await window.storage.set('mtg-cards', JSON.stringify(cards), false); }
+  catch(e){ console.error(e); toast('Could not save card'); }
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function escapeHtml(s){ const d = document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
+
+/* ===== View routing ===== */
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+  document.getElementById('view-'+name).classList.remove('hidden');
+  currentView = name;
+  if(name !== 'scan') stopCamera();
+  window.scrollTo(0,0);
+}
+
+/* ===== Toast ===== */
+function toast(msg){
+  const root = document.getElementById('toast-root');
+  root.innerHTML = `<div class="toast">${escapeHtml(msg)}</div>`;
+  setTimeout(()=>{ root.innerHTML=''; }, 2200);
+}
+
+/* ===== Modal ===== */
+function showModal(innerHtml){
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-sheet">${innerHtml}</div></div>`;
+  document.getElementById('modal-overlay').addEventListener('click', (e)=>{
+    if(e.target.id === 'modal-overlay') closeModal();
+  });
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML = ''; }
+
+function openNewFolderModal(onCreated){
+  showModal(`
+    <h3>New Folder</h3>
+    <input type="text" id="modal-folder-name" placeholder="e.g. Trade Binder" maxlength="40">
+    <button class="primary-btn" id="modal-folder-create">Create Folder</button>
+  `);
+  const input = document.getElementById('modal-folder-name');
+  input.focus();
+  const create = async ()=>{
+    const name = input.value.trim();
+    if(!name){ input.focus(); return; }
+    const folder = { id: uid(), name, createdAt: Date.now() };
+    folders.push(folder);
+    await saveFolders();
+    closeModal();
+    if(onCreated) onCreated(folder);
+  };
+  document.getElementById('modal-folder-create').addEventListener('click', create);
+  input.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') create(); });
+}
+
+/* ===== Home ===== */
+function renderHome(){
+  document.getElementById('global-stats').textContent =
+    `${cards.length} card${cards.length===1?'':'s'} · ${folders.length} folder${folders.length===1?'':'s'}`;
+  const grid = document.getElementById('folder-grid');
+  if(!folders.length){
+    grid.innerHTML = `<div class="empty-state"><strong>No folders yet</strong>Create one to start filing scanned cards away — like "Trade Binder" or "Commander Deck".</div>`;
+    return;
+  }
+  grid.innerHTML = folders.slice().reverse().map(f=>{
+    const list = cards.filter(c=>c.folderId===f.id);
+    const value = list.reduce((s,c)=>s+(c.priceUsd||0),0);
+    return `<div class="folder-tile" data-folder="${f.id}">
+      <div class="folder-tile-main">
+        <div class="folder-tile-name">${escapeHtml(f.name)}</div>
+        <div class="folder-tile-meta">${list.length} card${list.length===1?'':'s'}${value>0?' · $'+value.toFixed(2):''}</div>
+      </div>
+      <div class="folder-tile-chev">›</div>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('[data-folder]').forEach(tile=>{
+    tile.addEventListener('click', ()=>openFolder(tile.getAttribute('data-folder')));
+  });
+}
+
+/* ===== Folder detail ===== */
+function openFolder(folderId){
+  currentFolderId = folderId;
+  renderFolderView();
+  showView('folder');
+}
+function renderFolderView(){
+  const folder = folders.find(f=>f.id===currentFolderId);
+  if(!folder){ showView('home'); return; }
+  document.getElementById('folder-title').textContent = folder.name;
+  const list = cards.filter(c=>c.folderId===currentFolderId);
+  const value = list.reduce((s,c)=>s+(c.priceUsd||0),0);
+  document.getElementById('folder-meta').textContent =
+    `${list.length} card${list.length===1?'':'s'}` + (value>0?` · $${value.toFixed(2)} est.`:'');
+  const grid = document.getElementById('folder-cards');
+  if(!list.length){
+    grid.style.display = 'block';
+    grid.innerHTML = `<div class="empty-state"><strong>Empty folder</strong>Scan a card and file it here.</div>`;
+    return;
+  }
+  grid.style.display = 'grid';
+  grid.innerHTML = list.slice().reverse().map(c=>`
+    <div class="card-tile" data-card="${c.id}">
+      <img src="${c.imageUrl}" alt="${escapeHtml(c.name)}" loading="lazy">
+      <div class="card-tile-name">${escapeHtml(c.name)}</div>
+    </div>
+  `).join('');
+  grid.querySelectorAll('[data-card]').forEach(tile=>{
+    tile.addEventListener('click', ()=>openCardDetail(tile.getAttribute('data-card')));
+  });
+}
+function openCardDetail(cardId){
+  const card = cards.find(c=>c.id===cardId);
+  if(!card) return;
+  const otherFolders = folders.filter(f=>f.id!==card.folderId);
+  showModal(`
+    <div class="modal-close-row"><button class="icon-btn" id="modal-close-x">×</button></div>
+    <img class="modal-detail-img" src="${card.imageUrl}" alt="${escapeHtml(card.name)}">
+    <h3>${escapeHtml(card.name)}</h3>
+    <p style="color:var(--text-dim); font-size:13px; margin:-10px 0 14px;">${escapeHtml(card.setName||'')}${card.priceUsd?' · $'+card.priceUsd.toFixed(2):''}</p>
+    ${otherFolders.length ? `<div class="field-label">Move to</div><div class="folder-picker">${otherFolders.map(f=>`<div class="chip" data-move="${f.id}">${escapeHtml(f.name)}</div>`).join('')}</div>` : ''}
+    <button class="danger-btn" id="remove-card-btn">Remove Card</button>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.querySelectorAll('[data-move]').forEach(chip=>{
+    chip.addEventListener('click', async ()=>{
+      card.folderId = chip.getAttribute('data-move');
+      await saveCards();
+      closeModal();
+      renderFolderView();
+      renderHome();
+      toast('Moved');
+    });
+  });
+  document.getElementById('remove-card-btn').addEventListener('click', async ()=>{
+    cards = cards.filter(c=>c.id!==cardId);
+    await saveCards();
+    closeModal();
+    renderFolderView();
+    renderHome();
+    toast('Removed');
+  });
+}
+
+/* ===== Camera ===== */
+async function startCamera(){
+  const video = document.getElementById('camera-video');
+  const camEmpty = document.getElementById('cam-empty');
+  const captureBtn = document.getElementById('capture-btn');
+  camEmpty.classList.add('hidden');
+  video.classList.remove('hidden');
+  captureBtn.disabled = false;
+  try{
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    video.srcObject = cameraStream;
+    try{ await video.play(); }catch(e){}
+  }catch(err){
+    console.error('Camera error', err);
+    video.classList.add('hidden');
+    camEmpty.classList.remove('hidden');
+    captureBtn.disabled = true;
+  }
+}
+function stopCamera(){
+  if(cameraStream){
+    cameraStream.getTracks().forEach(t=>t.stop());
+    cameraStream = null;
+  }
+  const canvas = document.getElementById('camera-canvas');
+  if(canvas) canvas.style.display = 'none';
+}
+function setScanStatus(msg){ document.getElementById('scan-status').textContent = msg; }
+
+/* ===== OCR ===== */
+async function getOcrWorker(){
+  if(ocrWorker) return ocrWorker;
+  ocrWorker = await Tesseract.createWorker('eng');
+  return ocrWorker;
+}
+function cleanOcrName(raw){
+  if(!raw) return '';
+  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length) return '';
+  let line = lines[0];
+  line = line.replace(/[^A-Za-z\u00C0-\u024F' ,\-]/g, ' ');
+  line = line.replace(/\s+/g, ' ').trim();
+  if(line.length < 2) return '';
+  return line.slice(0, 60);
+}
+
+async function captureAndRecognize(){
+  const video = document.getElementById('camera-video');
+  if(!cameraStream || !video.videoWidth){ toast('Camera not ready yet'); return; }
+
+  const wrap = document.getElementById('camera-wrap');
+  const canvas = document.getElementById('camera-canvas');
+  const w = video.videoWidth, h = video.videoHeight;
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+  canvas.style.display = 'block';
+
+  wrap.classList.add('processing');
+  document.getElementById('capture-btn').disabled = true;
+  setScanStatus('Reading card name…');
+
+  const bandH = Math.max(24, Math.round(h * 0.16));
+  const crop = document.createElement('canvas');
+  crop.width = w; crop.height = bandH * 2;
+  const cctx = crop.getContext('2d');
+  cctx.filter = 'contrast(1.35) grayscale(1) brightness(1.05)';
+  cctx.drawImage(video, 0, 0, w, bandH, 0, 0, crop.width, crop.height);
+
+  let ocrText = '';
+  try{
+    const worker = await getOcrWorker();
+    const { data } = await worker.recognize(crop);
+    ocrText = data.text || '';
+  }catch(err){
+    console.error('OCR failed', err);
+  }
+
+  wrap.classList.remove('processing');
+  document.getElementById('capture-btn').disabled = false;
+  canvas.style.display = 'none';
+
+  const cleanName = cleanOcrName(ocrText);
+  if(!cleanName){
+    setScanStatus("Couldn't read a name — try again, or type it");
+    return;
+  }
+
+  setScanStatus(`Matching "${cleanName}"…`);
+  const card = await scryfallFuzzy(cleanName);
+  setScanStatus("Fill the frame with the card's face");
+
+  if(card) showResult(card);
+  else showResultNotFound(cleanName);
+}
+
+/* ===== Scryfall ===== */
+async function scryfallFuzzy(name){
+  try{
+    const res = await fetch('https://api.scryfall.com/cards/named?fuzzy=' + encodeURIComponent(name));
+    if(!res.ok) return null;
+    return await res.json();
+  }catch(e){ console.error(e); return null; }
+}
+async function scryfallAutocomplete(q){
+  try{
+    const res = await fetch('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(q));
+    if(!res.ok) return [];
+    const j = await res.json();
+    return j.data || [];
+  }catch(e){ return []; }
+}
+async function scryfallExact(name){
+  try{
+    const res = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(name));
+    if(!res.ok) return null;
+    return await res.json();
+  }catch(e){ return null; }
+}
+function getCardImage(card){
+  if(card.image_uris) return card.image_uris.normal || card.image_uris.large || card.image_uris.small || '';
+  if(card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) return card.card_faces[0].image_uris.normal || '';
+  return '';
+}
+function colorDots(colors){
+  const map = { W:'--w', U:'--u', B:'--b', R:'--r', G:'--g' };
+  if(!colors || !colors.length) return '<span class="mana-dot" style="background:#555"></span>';
+  return colors.map(c=>`<span class="mana-dot" style="background:var(${map[c]||'--text-faint'})"></span>`).join('');
+}
+
+/* ===== Autocomplete helper ===== */
+function attachAutocomplete(inputEl, listEl, onPick){
+  let deb = null;
+  const run = async ()=>{
+    const q = inputEl.value.trim();
+    if(q.length < 2){ listEl.classList.add('hidden'); listEl.innerHTML=''; return; }
+    const names = await scryfallAutocomplete(q);
+    if(!names.length){ listEl.classList.add('hidden'); listEl.innerHTML=''; return; }
+    listEl.innerHTML = names.slice(0,8).map(n=>`<div class="autocomplete-item" data-name="${escapeHtml(n)}">${escapeHtml(n)}</div>`).join('');
+    listEl.classList.remove('hidden');
+    listEl.querySelectorAll('.autocomplete-item').forEach(item=>{
+      item.addEventListener('click', async ()=>{
+        listEl.classList.add('hidden');
+        const card = await scryfallExact(item.getAttribute('data-name'));
+        if(card) onPick(card);
+      });
+    });
+  };
+  inputEl.addEventListener('input', ()=>{ clearTimeout(deb); deb = setTimeout(run, 300); });
+  return run;
+}
+
+/* ===== Result view (match found) ===== */
+function showResult(card){
+  pendingCard = card;
+  pendingFolderId = null;
+  renderResultView();
+  showView('result');
+}
+function renderResultView(){
+  const el = document.getElementById('result-content');
+  if(!pendingCard){ el.innerHTML = ''; return; }
+  const c = pendingCard;
+  const img = getCardImage(c);
+  const price = c.prices && c.prices.usd ? ('$' + c.prices.usd) : null;
+  el.innerHTML = `
+    <div class="result-card">
+      <img src="${img}" alt="${escapeHtml(c.name)}">
+      <div class="result-info">
+        <p class="result-name">${escapeHtml(c.name)}</p>
+        <p class="result-type">${escapeHtml(c.type_line || '')}</p>
+        <div class="result-tags">
+          <span class="tag">${colorDots(c.colors)} ${escapeHtml(c.set_name || '')}</span>
+          ${c.rarity ? `<span class="tag">${escapeHtml(c.rarity.toUpperCase())}</span>` : ''}
+        </div>
+        ${price ? `<div class="result-price">${price}</div>` : ''}
+      </div>
+    </div>
+    <div class="field-label">Not the right card?</div>
+    <div class="search-wrap">
+      <input type="text" id="fix-search" placeholder="Search card name…" autocomplete="off">
+      <div class="autocomplete-list hidden" id="fix-suggestions"></div>
+    </div>
+    <div class="field-label">Save to folder</div>
+    <div class="folder-picker" id="result-folder-picker"></div>
+    <button class="primary-btn" id="save-card-btn" ${pendingFolderId ? '' : 'disabled'}>Save Card</button>
+    <button class="secondary-btn" id="retake-btn">Retake Photo</button>
+  `;
+  renderFolderPicker();
+  const searchInput = document.getElementById('fix-search');
+  const list = document.getElementById('fix-suggestions');
+  attachAutocomplete(searchInput, list, (card)=>{ pendingCard = card; renderResultView(); });
+  document.getElementById('save-card-btn').addEventListener('click', saveCurrentCard);
+  document.getElementById('retake-btn').addEventListener('click', ()=>{ pendingCard=null; showView('scan'); });
+}
+function renderFolderPicker(){
+  const wrap = document.getElementById('result-folder-picker');
+  if(!wrap) return;
+  wrap.innerHTML = folders.map(f=>`<div class="chip ${f.id===pendingFolderId?'selected':''}" data-folder="${f.id}">${escapeHtml(f.name)}</div>`).join('')
+    + `<div class="chip new-chip" id="pick-new-folder">+ New</div>`;
+  wrap.querySelectorAll('[data-folder]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      pendingFolderId = chip.getAttribute('data-folder');
+      renderFolderPicker();
+      const btn = document.getElementById('save-card-btn');
+      if(btn) btn.disabled = false;
+    });
+  });
+  document.getElementById('pick-new-folder').addEventListener('click', ()=>{
+    openNewFolderModal((folder)=>{
+      pendingFolderId = folder.id;
+      renderFolderPicker();
+      const btn = document.getElementById('save-card-btn');
+      if(btn) btn.disabled = false;
+      renderHome();
+    });
+  });
+}
+async function saveCurrentCard(){
+  if(!pendingCard || !pendingFolderId) return;
+  const c = pendingCard;
+  const record = {
+    id: uid(),
+    folderId: pendingFolderId,
+    name: c.name,
+    setName: c.set_name,
+    setCode: c.set,
+    typeLine: c.type_line,
+    colors: c.colors || [],
+    rarity: c.rarity,
+    imageUrl: getCardImage(c),
+    priceUsd: (c.prices && c.prices.usd) ? parseFloat(c.prices.usd) : null,
+    scryfallId: c.id,
+    addedAt: Date.now()
+  };
+  cards.push(record);
+  await saveCards();
+  const folderName = (folders.find(f=>f.id===pendingFolderId) || {}).name || '';
+  toast('Saved to ' + folderName);
+  pendingCard = null;
+  renderHome();
+  showView('home');
+}
+
+/* ===== Result view (no match) ===== */
+function showResultNotFound(name){
+  pendingCard = null;
+  const el = document.getElementById('result-content');
+  el.innerHTML = `
+    <div class="not-found">
+      <strong>Couldn't match a card</strong>
+      <p>The closest read was "${escapeHtml(name)}". Search for the right name below.</p>
+    </div>
+    <div class="field-label">Search card name</div>
+    <div class="search-wrap">
+      <input type="text" id="fix-search" placeholder="Search card name…" autocomplete="off" value="${escapeHtml(name)}">
+      <div class="autocomplete-list hidden" id="fix-suggestions"></div>
+    </div>
+    <button class="secondary-btn" id="retake-btn" style="margin-top:22px;">Retake Photo</button>
+  `;
+  const searchInput = document.getElementById('fix-search');
+  const list = document.getElementById('fix-suggestions');
+  const run = attachAutocomplete(searchInput, list, (card)=>{ showResult(card); });
+  document.getElementById('retake-btn').addEventListener('click', ()=>{ showView('scan'); });
+  run();
+  showView('result');
+}
+
+/* ===== Manual entry ===== */
+function openManualEntry(){
+  showModal(`
+    <h3>Find a Card</h3>
+    <div class="search-wrap">
+      <input type="text" id="modal-search" placeholder="Card name…" autocomplete="off">
+      <div class="autocomplete-list hidden" id="modal-suggestions"></div>
+    </div>
+  `);
+  const input = document.getElementById('modal-search');
+  const list = document.getElementById('modal-suggestions');
+  input.focus();
+  attachAutocomplete(input, list, (card)=>{
+    closeModal();
+    showResult(card);
+  });
+}
+
+/* ===== Init ===== */
+async function init(){
+  await loadData();
+  renderHome();
+
+  document.getElementById('scan-hero-btn').addEventListener('click', ()=>{ showView('scan'); startCamera(); });
+  document.getElementById('new-folder-btn').addEventListener('click', ()=>openNewFolderModal(()=>renderHome()));
+  document.getElementById('scan-back-btn').addEventListener('click', ()=>showView('home'));
+  document.getElementById('capture-btn').addEventListener('click', captureAndRecognize);
+  document.getElementById('manual-entry-btn').addEventListener('click', openManualEntry);
+  document.getElementById('result-back-btn').addEventListener('click', ()=>{ pendingCard=null; showView('home'); });
+  document.getElementById('folder-back-btn').addEventListener('click', ()=>showView('home'));
+}
+init();
+
+</script>
+</body>
+</html>
